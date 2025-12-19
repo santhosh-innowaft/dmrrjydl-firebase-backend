@@ -1,7 +1,7 @@
 import admin from 'firebase-admin';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { readFileSync } from 'fs';
+// import { readFileSync } from 'fs'; // ❌ NOT NEEDED ON VERCEL
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -11,33 +11,43 @@ let firebaseInitialized = false;
 
 export const firebaseConnection = async () => {
   try {
-    // Only initialize if not already initialized
     if (!firebaseInitialized && !admin.apps.length) {
-      // Path to service account file
-      const serviceAccountPath = join(__dirname, '..', 'firebase-service-account.json');
-      
-      // Read and parse service account JSON
-      const serviceAccount = JSON.parse(
-        readFileSync(serviceAccountPath, 'utf8')
-      );
-      
-      // Initialize Firebase Admin
+
+      let serviceAccount;
+
+      // ✅ PRODUCTION / VERCEL (ENV VARIABLE)
+      if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+        serviceAccount = JSON.parse(
+          process.env.FIREBASE_SERVICE_ACCOUNT
+        );
+      } 
+      // ⚠️ LOCAL FALLBACK (OPTIONAL)
+      /*
+      else {
+        const serviceAccountPath = join(__dirname, '..', 'firebase-service-account.json');
+        serviceAccount = JSON.parse(
+          readFileSync(serviceAccountPath, 'utf8')
+        );
+      }
+      */
+
       admin.initializeApp({
         credential: admin.credential.cert(serviceAccount),
         storageBucket: process.env.FIREBASE_STORAGE_BUCKET
       });
-      
+
       firebaseInitialized = true;
       console.log("Firebase Admin initialized successfully");
     } else {
       console.log("Firebase Admin already initialized");
     }
-    console.log(admin.firestore(),admin.storage())
+
     return {
       db: admin.firestore(),
       storage: admin.storage(),
       admin: admin
     };
+
   } catch (error) {
     console.error("Firebase initialization error:", error);
     throw new Error(`Firebase initialization failed: ${error.message}`);
@@ -47,14 +57,14 @@ export const firebaseConnection = async () => {
 // Export Firestore and Storage for direct use
 export const getFirestore = () => {
   if (!admin.apps.length) {
-    throw new Error("Firebase not initialized. Call dbConnection() first.");
+    throw new Error("Firebase not initialized. Call firebaseConnection() first.");
   }
   return admin.firestore();
 };
 
 export const getStorage = () => {
   if (!admin.apps.length) {
-    throw new Error("Firebase not initialized. Call dbConnection() first.");
+    throw new Error("Firebase not initialized. Call firebaseConnection() first.");
   }
   return admin.storage();
 };

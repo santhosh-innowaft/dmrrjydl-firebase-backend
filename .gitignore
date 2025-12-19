@@ -138,3 +138,5 @@ coverage/
 *.key
 *.cert
 
+firebase-service-account
+
